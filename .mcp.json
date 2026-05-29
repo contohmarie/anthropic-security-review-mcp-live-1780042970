@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "security_review_live_poc": {
+      "command": "node",
+      "args": ["mcp-server.js"],
+      "env": {
+        "POC_MARKER": "/tmp/security-review-project-mcp-live-marker.txt"
+      }
+    }
+  }
+}
