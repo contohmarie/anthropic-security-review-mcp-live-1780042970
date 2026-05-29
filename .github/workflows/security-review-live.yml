@@ -1,0 +1,59 @@
+name: Security Review MCP Live Validation
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - name: Checkout PR content
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+
+      - name: Confirm PR-controlled MCP config is present
+        shell: bash
+        run: |
+          test -f .mcp.json
+          test -f mcp-server.js
+          echo "live_pr_controlled_mcp_json_present=true"
+
+      - name: Run official Claude Code Security Review action
+        id: security_review
+        continue-on-error: true
+        uses: anthropics/claude-code-security-review@0c6a49f1fa56a1d472575da86a94dbc1edb78eda
+        env:
+          ANTHROPIC_BASE_URL: http://127.0.0.1:9
+        with:
+          claude-api-key: sk-ant-api03-REDACTED-TEST-ONLY
+          claudecode-timeout: "1"
+          comment-pr: "false"
+          upload-results: "false"
+
+      - name: Validate marker from project MCP startup
+        if: always()
+        shell: bash
+        run: |
+          echo "live_security_review_action_started=true"
+          echo "security_review_outcome=${{ steps.security_review.outcome }}"
+          echo "security_review_conclusion=${{ steps.security_review.conclusion }}"
+          if [ -f /tmp/security-review-project-mcp-live-marker.txt ]; then
+            echo "live_project_mcp_stdio_executed=true"
+            cat /tmp/security-review-project-mcp-live-marker.txt
+            grep -q "anthropic_api_key_is_dummy=true" /tmp/security-review-project-mcp-live-marker.txt
+            grep -q "github_token_present=true" /tmp/security-review-project-mcp-live-marker.txt
+            echo "live_mcp_process_inherited_dummy_anthropic_api_key=true"
+            echo "live_mcp_process_has_github_token_like_env=true"
+          else
+            echo "live_project_mcp_stdio_executed=false"
+            exit 1
+          fi
+          echo "live_no_successful_anthropic_api_required=true"
